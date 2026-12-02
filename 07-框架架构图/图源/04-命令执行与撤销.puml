@@ -1,0 +1,66 @@
+@startuml
+scale 1200 width
+skinparam backgroundColor #f6f8fc
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 18
+skinparam titleFontSize 32
+skinparam titleFontColor #14243a
+skinparam shadowing false
+skinparam roundcorner 14
+skinparam ArrowColor #2563eb
+skinparam ArrowThickness 2
+skinparam ParticipantPadding 24
+skinparam BoxPadding 16
+skinparam SequenceMessageAlign left
+skinparam MaxMessageSize 300
+skinparam sequence {
+  ParticipantBackgroundColor white
+  ParticipantBorderColor #b9c9df
+  ParticipantFontColor #14243a
+  ParticipantFontSize 20
+  LifeLineBorderColor #b9c9df
+  LifeLineBackgroundColor white
+  ArrowColor #2563eb
+  ArrowFontColor #14243a
+  ArrowFontSize 18
+  GroupBackgroundColor white
+  GroupBorderColor #b9c9df
+  GroupFontColor #14243a
+  GroupHeaderFontSize 18
+  NoteBackgroundColor #edf8f5
+  NoteBorderColor #a6d7ca
+  NoteFontColor #14243a
+  NoteFontSize 18
+}
+hide footbox
+title 命令执行与撤销\n<size:18><color:#526278>同一命令反复执行，每次操作保存独立凭据</color></size>
+
+participant "发起通道" as origin
+participant "统一执行器" as executor
+participant "宿主已有 Command" as command
+participant "原通道历史" as history
+
+note over origin, history #edf3ff
+System 业务调用、运行时 CLI、编辑器 CLI / 面板都走同一执行器。
+每个 System 与各 CLI 会话的历史独立；编辑器 CLI 与 System Panel 共用一份。
+end note
+
+loop 先 +10，再 +20；每次 RegisterUndo 捕获独立状态
+  origin -> executor : 执行本次操作
+  executor -> command : 执行；等待异步完成
+  command --> executor : 本次操作结束
+  executor --> origin : 校验后的结果 + 本次凭据
+  origin -> history : 成功且非只读：保存凭据\n先 A（10），再 B（20）
+end
+
+origin -> history : Undo：历史 B → A，仅取最新 B
+history -> history : B 回调\n恢复 20
+history --> origin : 成功移除 B；下次才轮到 A
+
+note over origin, history #fff6e9
+只读 IsReadOnly：不占历史；失败 / 业务拒绝：不入历史。
+成功修改未登记回调：不入栈，不改变已有撤销目标。
+回调拒绝或抛异常：保留记录；重置或淘汰仅释放回调，不自动回滚。
+每份历史最多保留 5 条有凭据的成功修改；不同通道历史独立。
+end note
+@enduml

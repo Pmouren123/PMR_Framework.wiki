@@ -1,0 +1,80 @@
+@startuml
+!pragma teoz true
+scale 1200 width
+skinparam backgroundColor #F6F8FC
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 18
+skinparam defaultFontColor #14243A
+skinparam shadowing false
+skinparam roundcorner 14
+skinparam ArrowColor #526278
+skinparam ArrowThickness 2
+skinparam SequenceLifeLineBorderColor #CBD5E1
+skinparam ParticipantBorderColor #2563EB
+skinparam ParticipantBackgroundColor #FFFFFF
+skinparam ParticipantFontSize 20
+skinparam ParticipantFontStyle bold
+skinparam SequenceGroupBorderColor #CBD5E1
+skinparam SequenceGroupBackgroundColor #FFFFFF
+skinparam SequenceGroupFontColor #14243A
+skinparam SequenceGroupHeaderFontSize 20
+skinparam NoteBackgroundColor #ECF8F4
+skinparam NoteBorderColor #B9DFD5
+skinparam NoteFontColor #0F766E
+skinparam NoteFontSize 16
+skinparam sequence {
+  MessageAlign center
+  ParticipantPadding 28
+  BoxPadding 16
+  GroupBodyBackgroundColor #FFFFFF
+  DividerBackgroundColor #EFF5FF
+  DividerBorderColor #BFD1FB
+  DividerFontSize 20
+  LifeLineStrategy solid
+}
+hide footbox
+title <size:32>生命周期与调度</size>\n<size:18>何时可以用 · 为什么不更新 · 退出时清理什么</size>
+
+participant "框架入口" as Owner
+participant "Model 状态" as Model
+participant "共享调度器" as Scheduler
+participant "业务 System" as System
+
+== 01 启动：状态先于业务，同步与异步分别就绪 ==
+Owner -> Scheduler : 装配对象，依次请求 Model / System 初始化
+Scheduler -> Model : OnInitModel()
+Scheduler -> System : OnInitSystem()
+Owner -> Owner : 同步装配成功：IsInitialized = true
+Owner ->> Scheduler : 启动异步初始化批次
+Scheduler ->> System : OnAsyncInit() 协程
+Owner -> Owner : Start：入口发送 Ready
+note over Owner, System
+  Ready 不等待异步资源；业务另查 AssetsReady 等状态。
+  场景同步通知为 Entered，进入不自动另开异步批次。
+end note
+
+== 02 每帧：资格有效才派发 ==
+loop 每次 Update / LateUpdate / FixedUpdate
+  Owner -> Scheduler : 捕获有序实例 + 注册版本快照
+  alt 存活 + 已同步初始化 + 注册版本匹配
+    Scheduler -> System : 调用已实现的对应更新接口
+  else 任一条件不满足
+    Scheduler -> Scheduler : 跳过该条目
+  end
+end
+
+== 03 场景退出：先停业务，再释放所属状态 ==
+Owner -> Scheduler : 退出前通知后，逆序处理所属 System
+Scheduler -> System : OnSceneRuntimeDestroying()
+Owner -> Scheduler : 管理器移除注册后，请求注销与释放
+Scheduler -> System : OnUnregisterSystem()
+Scheduler -> System : OnDisposeSystem()*，随后清空 Command
+Owner -> Scheduler : 请求清理所属 Model
+Scheduler -> Model : OnDisposeModel()
+Owner -> Owner : 清空场景服务，通知 Exited
+note over Owner, System
+  * Dispose 钩子也清理初始化中途失败的资源，允许字段尚未赋值。
+  框架关闭先退出场景，再清理全局对象；清理失败继续执行并汇总异常。
+end note
+footer <size:16>“框架入口”包含管理器编排；省略类型发现、工厂与登记细节。</size>
+@enduml

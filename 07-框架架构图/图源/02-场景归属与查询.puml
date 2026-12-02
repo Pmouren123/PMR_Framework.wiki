@@ -1,0 +1,101 @@
+@startuml
+title 场景归属与查询：先确定 owner，再选择入口
+skinparam backgroundColor #F6F8FC
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 18
+skinparam titleFontSize 32
+skinparam titleFontColor #14243A
+skinparam defaultFontColor #14243A
+skinparam ArrowFontColor #526278
+skinparam legendFontSize 17
+skinparam legendFontColor #526278
+skinparam legendBackgroundColor #FFFFFF
+skinparam legendBorderColor #B8C6D8
+skinparam shadowing false
+skinparam roundcorner 14
+skinparam packageStyle rectangle
+skinparam ArrowColor #526278
+skinparam ArrowThickness 2
+skinparam object {
+  BackgroundColor #FFFFFF
+  BorderColor #B8C6D8
+  FontColor #14243A
+  FontSize 18
+  AttributeFontSize 17
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #B8C6D8
+  FontColor #14243A
+  FontSize 21
+  FontStyle bold
+}
+skinparam note {
+  BackgroundColor #EEF3FA
+  BorderColor #B8C6D8
+  FontColor #526278
+  FontSize 17
+}
+skinparam linetype polyline
+skinparam nodesep 34
+skinparam ranksep 75
+
+package "Global\n跨场景归属" as GlobalScope #EEF4FF {
+  object "main : MainFrameWork" as Main #FFFFFF
+  object "globalSystem : 业务 System" as GlobalSystem #FFFFFF
+  object "globalModel : GlobalCounterModel" as GlobalModel #FFFFFF {
+    ICounterState.Value = 100
+  }
+  Main -down-> GlobalSystem : GetSystem\n仅 Global
+  GlobalSystem -down-> GlobalModel : GetLocalModel\n绑定 Global owner
+  Main -right-> GlobalModel : GetModel\n仅 Global
+}
+
+package "Scene · Battle\nFrameworkKey = Battle" as BattleScope #EAF6F3 {
+  object "battle : ScenesFramework" as Battle #FFFFFF
+  object "battleSystem : 业务 System" as BattleSystem #FFFFFF
+  object "battleModel : BattleCounterModel" as BattleModel #FFFFFF {
+    ICounterState.Value = 10
+  }
+  Battle -down-> BattleSystem : GetSystem\n仅 Battle
+  BattleSystem -down-> BattleModel : GetLocalModel\n绑定 Battle owner
+  Battle -right-> BattleModel : GetModel\n仅 Battle
+}
+
+package "Scene · Menu\nFrameworkKey = Menu" as MenuScope #FFF4E7 {
+  object "menu : ScenesFramework" as Menu #FFFFFF
+  object "menuSystem : 业务 System" as MenuSystem #FFFFFF
+  object "menuModel : MenuCounterModel" as MenuModel #FFFFFF {
+    ICounterState.Value = 0
+  }
+  Menu -down-> MenuSystem : GetSystem\n仅 Menu
+  MenuSystem -down-> MenuModel : GetLocalModel\n绑定 Menu owner
+  Menu -right-> MenuModel : GetModel\n仅 Menu
+}
+
+Main -[hidden]right-> Battle
+Battle -[hidden]right-> Menu
+
+note top of Battle
+  全局框架统一持有管理器；
+  System / Model 仍按 owner 隔离。
+  三个 Model 示意不同类型实现同一契约。
+end note
+
+note bottom of GlobalModel
+  Battle 退出后：保留
+end note
+note bottom of BattleModel
+  battle.Exit()：
+  只释放 Battle 的 System / Model
+end note
+note bottom of MenuModel
+  Battle 退出后：保留
+end note
+
+legend bottom
+  实线箭头表示查询方向，package 表示运行时归属，不表示程序集或继承。
+  Get / TryGet 只查询；缺失时不创建，不回退 Global 或其他 Scene。
+  Scene 服务容器可以向 parent 查询服务；System / Model 查询没有这种回退。
+endlegend
+@enduml

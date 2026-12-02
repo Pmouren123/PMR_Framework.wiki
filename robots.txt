@@ -1,0 +1,6 @@
+# PMR Framework Wiki: allow public documentation to be crawled.
+# Serve this file at the website origin's /robots.txt when self-hosting.
+# Gitee-hosted Wiki crawling is governed by Gitee's own /robots.txt.
+
+User-agent: *
+Allow: /

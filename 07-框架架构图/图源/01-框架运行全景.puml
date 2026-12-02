@@ -1,0 +1,85 @@
+@startuml
+top to bottom direction
+skinparam backgroundColor #F6F8FC
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 18
+skinparam titleFontSize 30
+skinparam titleFontColor #14243A
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam padding 12
+skinparam nodesep 32
+skinparam ranksep 35
+skinparam linetype polyline
+skinparam ArrowColor #526278
+skinparam ArrowThickness 1.5
+skinparam ArrowFontSize 17
+skinparam ArrowFontColor #14243A
+skinparam legendFontSize 17
+skinparam legendFontColor #526278
+skinparam legendBackgroundColor white
+skinparam legendBorderColor #CBD5E1
+skinparam componentStyle uml2
+skinparam packageStyle rectangle
+skinparam package {
+  BackgroundColor white
+  BorderColor #CBD5E1
+  FontColor #14243A
+  FontSize 20
+  FontStyle bold
+}
+skinparam component {
+  BackgroundColor #EFF6FF
+  BorderColor #2563EB
+  FontColor #14243A
+}
+skinparam artifact {
+  BackgroundColor white
+  BorderColor #94A3B8
+  FontColor #14243A
+}
+skinparam note {
+  BackgroundColor #FFFFFF
+  BorderColor #CBD5E1
+  FontColor #526278
+  FontSize 17
+}
+title 框架运行全景\n<size:18>从编辑态配置，到运行时装配，再到业务执行</size>
+
+package "编辑器层 · PMRFrameworkEditor" as Editor {
+  component "配置工具\nInspector / 菜单" as Configure #FFFFFF
+  component "运行调试\nSystem / Model / CLI 面板" as Debug #FFFFFF
+  Configure -[hidden]right- Debug
+}
+
+artifact "项目输入\n注册声明 · 场景 · 配置资源" as Inputs
+
+package "运行时服务层 · PMRFramework" as Runtime {
+  component "入口与装配\nMainFrameWork / ScenesFramework\nCall / Query 业务调用" as Entry
+  component "统一调度\nPMR_RuntimeScheduler" as Scheduler
+  Entry -right-> Scheduler : 驱动生命周期\n调度业务调用
+}
+
+package "业务层 · 项目自己的代码" as Business {
+  component "System\n业务入口与流程编排" as System #ECFDF5
+  component "Model\n保存权威运行状态" as Model #ECFDF5
+  component "Event\n显式通知状态变化" as Event #ECFDF5
+  System -right-> Model : 读写状态
+  System -down-> Event : 显式发布通知
+  Model -[hidden]down-> Event
+}
+
+Configure -down-> Inputs : 保存
+Inputs -down-> Entry : 启动时读取并装配
+Scheduler -down-> System : 初始化 / 更新 / 释放
+Debug ..> Entry : Play Mode\n复用现有运行实例
+Editor -[hidden]down-> Runtime
+Runtime -[hidden]down-> Business
+
+legend bottom
+  <b>架构层：贯穿各层的约定</b>
+  Global / Scene 决定对象归属；System 编排，Model 存状态，Event 通知。
+  Command 按需拆分。Call / Query 只调用已就绪对象；Player 不依赖编辑器层。
+  实线：按标签描述的运行关系。虚线：编辑器访问运行实例的依赖。
+endlegend
+@enduml
